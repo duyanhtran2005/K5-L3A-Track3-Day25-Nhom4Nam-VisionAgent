@@ -17,8 +17,11 @@ from .prompts import PROBE_SYSTEM_PROMPT, PROBE_USER_PROMPT
 
 def find_sweet_spot(rows: list[dict]) -> int | None:
     """max_pixels THẤP NHẤT mà box còn sống (box_survived True), hoặc None nếu không mức nào sống."""
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: find_sweet_spot")
+    surviving_levels = (
+        int(row["max_pixels"]) for row in rows
+        if row["box_survived"] is True or str(row["box_survived"]).strip().lower() == "true"
+    )
+    return min(surviving_levels, default=None)
 
 
 def run_sweep(client, submission: str | Path, converter, levels=DEFAULT_SWEEP_LEVELS) -> list[dict]:
@@ -40,7 +43,8 @@ def run_sweep(client, submission: str | Path, converter, levels=DEFAULT_SWEEP_LE
         res = client.chat(system, user, image_path=path, stage="sweep", image_id=g["image_id"], max_pixels=mp)
         raw = extract_raw_box(res["text"])
         box_w, box_h = res.get("processed_image_wh") or (w, h)
-        pred = [round(v) for v in converter.to_standard_box(raw, box_w, box_h)] if raw else None
+        converted = converter.to_standard_box(raw, box_w, box_h) if raw else None
+        pred = [round(value) for value in converted] if converted else None
         i = round(iou(pred, g["gold_box_norm1000"]), 4) if pred else 0.0
         rows.append({
             "max_pixels": mp,
